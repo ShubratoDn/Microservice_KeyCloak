@@ -66,32 +66,66 @@ The tables are created automatically when the services start.
 
 The default database login is `postgres` / `root`. If yours is different, set `DB_USERNAME` and `DB_PASSWORD`.
 
-### 2. Start Keycloak
+### 2. Choose two client secrets
 
-One way is Docker:
+The realm file has no secrets in it. It has placeholders, and you choose the values. Use any long random text, and never commit it.
 
-```bash
-docker run -p 8180:8080 -e KC_BOOTSTRAP_ADMIN_USERNAME=admin -e KC_BOOTSTRAP_ADMIN_PASSWORD=admin quay.io/keycloak/keycloak:latest start-dev
-```
+| Variable | Secret of the client | Used by |
+|---|---|---|
+| `KEYCLOAK_ADMIN_CLIENT_SECRET` | `user-service` | Keycloak (during the import) and the user service |
+| `KEYCLOAK_CLIENT_SECRET` | `learn-microservices-client` | Keycloak (during the import), then Postman and curl |
 
-The `admin` / `admin` login is for local development only.
-
-### 3. Set up the realm (once)
-
-Do these in order:
-
-1. **Realm, roles, API client and test users:** follow Part A of the [OAuth and Keycloak guide](docs/oauth-keycloak-guide.md#part-a-set-up-keycloak). The realm is `Learn_Microservices`.
-2. **Web app client:** create the public client `learn-microservices-web`, as shown in the [frontend README](react-frontend/README.md#step-1-create-the-keycloak-client-once).
-3. **User service:** create the `USER_*` and user type roles and the `user-service` client, as shown in [User registration](docs/user-registration.md#set-it-up-once).
-4. **Login theme (optional):** see the [theme README](keycloak-theme/README.md).
-
-### 4. Set the user service secret
-
-The user service needs the secret of its Keycloak client (**Clients > user-service > Credentials**). Set it in the terminal where you will start that service. Never commit it.
+Set both **before the first start of Keycloak**:
 
 ```powershell
-$env:KEYCLOAK_ADMIN_CLIENT_SECRET = "the-secret-from-keycloak"
+$env:KEYCLOAK_ADMIN_CLIENT_SECRET = "choose-a-secret"   # Windows PowerShell
+$env:KEYCLOAK_CLIENT_SECRET = "choose-another-secret"
 ```
+
+```bash
+export KEYCLOAK_ADMIN_CLIENT_SECRET="choose-a-secret"   # macOS / Linux
+export KEYCLOAK_CLIENT_SECRET="choose-another-secret"
+```
+
+### 3. Start Keycloak and import the realm
+
+[keycloak/realm-export.json](keycloak/realm-export.json) holds the `Learn_Microservices` realm: roles, clients, demo users and the login theme setting. It was exported from Keycloak 26.8.2.
+
+With a downloaded Keycloak:
+
+1. Copy `keycloak/realm-export.json` into `<keycloak>/data/import/` (create the folder if it is missing).
+2. Copy `keycloak-theme/learn-microservices` into `<keycloak>/themes/`.
+3. In the terminal from step 2, run this in `<keycloak>/bin`:
+
+```powershell
+.\kc.bat start-dev --import-realm --http-port=8180     # Windows
+```
+
+```bash
+./kc.sh start-dev --import-realm --http-port=8180      # macOS / Linux
+```
+
+Or with Docker, from the project folder:
+
+```bash
+docker run -p 8180:8080 -e KC_BOOTSTRAP_ADMIN_USERNAME=admin -e KC_BOOTSTRAP_ADMIN_PASSWORD=admin -e KEYCLOAK_ADMIN_CLIENT_SECRET -e KEYCLOAK_CLIENT_SECRET -v "${PWD}/keycloak:/opt/keycloak/data/import" -v "${PWD}/keycloak-theme/learn-microservices:/opt/keycloak/themes/learn-microservices" quay.io/keycloak/keycloak:26.8.2 start-dev --import-realm
+```
+
+The import is skipped if the realm already exists, so it never overwrites your setup.
+
+The demo users all have the password `password123`. This is for local development only.
+
+| User | Can do |
+|---|---|
+| `admin.user` | Everything |
+| `order.clerk` | Add, view and edit orders; view customers and products |
+| `viewer.user` | View customers, products and orders |
+
+To set up the realm by hand instead, and to learn what each part is for, follow the [OAuth and Keycloak guide](docs/oauth-keycloak-guide.md#part-a-set-up-keycloak), the [frontend README](react-frontend/README.md#step-1-create-the-keycloak-client-once) and [User registration](docs/user-registration.md#set-it-up-once).
+
+### 4. Give the user service its secret
+
+In the terminal where you will start the user service, set `KEYCLOAK_ADMIN_CLIENT_SECRET` to the **same value** as in step 2.
 
 ### 5. Start the backend
 
@@ -138,7 +172,7 @@ Everything goes through the gateway at `http://localhost:8080`, with the header 
 | `/api/v1/orders` | order-service |
 | `/api/v1/users` | user-service |
 
-To try the API, import [MicroService Keycloak.postman_collection.json](<MicroService Keycloak.postman_collection.json>) into Postman and set the `clientSecret` collection variable to the secret of `learn-microservices-client`.
+To try the API, import [MicroService Keycloak.postman_collection.json](<MicroService Keycloak.postman_collection.json>) into Postman and set the `clientSecret` collection variable to your `KEYCLOAK_CLIENT_SECRET` value.
 
 ## Roles
 
